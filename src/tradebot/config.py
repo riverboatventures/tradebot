@@ -96,6 +96,11 @@ class NinjaTraderAccountCfg(BaseModel):
     max_contracts_per_trade: int | None = None
     prop: PropCfg | None = None   # this account's prop-firm rules (replaces risk.prop for it)
 
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name_as_text(cls, v):
+        return str(v)  # all-digit account names (e.g. 2269201) are read from YAML as numbers
+
     def risk_overrides(self) -> dict:
         return {k: v for k, v in {
             "risk_per_trade_pct": self.risk_per_trade_pct,

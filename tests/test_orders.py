@@ -160,3 +160,8 @@ def test_per_account_rules_and_disabled_accounts(monkeypatch, tmp_path):
     assert sim.titan.r.risk_per_trade_pct == 1.0 and not sim.titan.r.prop.enabled
     assert prop.titan.r.risk_per_trade_pct == 0.5 and prop.titan.r.prop.daily_loss_limit == 500
     assert s.risk.risk_per_trade_pct == 1.0  # global settings untouched
+
+
+def test_numeric_account_name():
+    from tradebot.config import NinjaTraderAccountCfg
+    assert NinjaTraderAccountCfg.model_validate({"name": 2269201}).name == "2269201"
