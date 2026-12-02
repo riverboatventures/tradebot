@@ -108,6 +108,9 @@ def _main(argv: list[str] | None = None) -> None:
     bt.add_argument("--synthetic-days", type=int, default=0,
                     help="use N days of random synthetic bars instead (for trying it out)")
     bt.add_argument("--trades", action="store_true", help="also print every trade")
+    db = sub.add_parser("dashboard", help="open the web dashboard (http://localhost:8000)")
+    db.add_argument("--port", type=int, default=8000)
+    db.add_argument("--no-browser", action="store_true", help="don't open the browser automatically")
     cb = sub.add_parser("check-broker", help="connect and print account state")
     cb.add_argument("name", choices=["tradovate", "ninjatrader"])
     a = p.parse_args(argv)
@@ -132,6 +135,10 @@ def _main(argv: list[str] | None = None) -> None:
     if a.cmd == "resume":
         KILL_FILE.unlink(missing_ok=True)
         print("Kill switch OFF.")
+        return
+    if a.cmd == "dashboard":
+        from .dashboard import serve
+        serve(s, a.port, open_browser=not a.no_browser)
         return
     if a.cmd == "backtest":
         from .backtest import load_csv, run_backtest, synthetic_history

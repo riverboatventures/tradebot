@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeBot</title>
+<style>
+  :root {
+    --bg: #020617; --panel: rgba(15,23,42,.6); --panel-solid: #0f172a; --line: #1e293b; --line2: #334155;
+    --t1: #e2e8f0; --t2: #cbd5e1; --t3: #94a3b8; --t4: #64748b;
+    --green: #34d399; --red: #fb7185; --amber: #fcd34d; --sky: #38bdf8; --rose6: #e11d48;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--t1); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .badge { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+  .b-sky { background: rgba(14,165,233,.2); color: #7dd3fc; }
+  .b-amber { background: rgba(245,158,11,.2); color: var(--amber); }
+  .b-rose { background: rgba(244,63,94,.2); color: #fda4af; }
+  .actions { display: flex; gap: 10px; align-items: center; }
+  button { font: inherit; cursor: pointer; }
+  .btn { border: 1px solid var(--line2); background: transparent; color: var(--t1); border-radius: 6px; padding: 8px 12px; }
+  .btn:hover { background: var(--line); }
+  .btn-sm { padding: 2px 8px; font-size: 12px; border-radius: 4px; }
+  .kill { background: var(--rose6); color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; box-shadow: 0 10px 15px -3px rgba(136,19,55,.4); }
+  .kill:hover { background: #f43f5e; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px 24px 48px; }
+  nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+  nav.tabs button { background: none; border: 0; color: var(--t3); padding: 10px 12px; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav.tabs button.on { color: var(--t1); border-color: var(--sky); }
+  .acct-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .acct-pills button { border: 1px solid var(--line2); background: transparent; color: var(--t3); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .acct-pills button.on { background: var(--panel-solid); color: var(--t1); border-color: var(--sky); }
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .six { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .card { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 16px; min-width: 0; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--t4); }
+  .big { font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t3); margin: 0 0 10px; }
+  .muted { color: var(--t4); font-size: 13px; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; color: var(--t4); font-weight: 500; padding: 8px; white-space: nowrap; }
+  td { padding: 8px; border-top: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; border-radius: 4px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
+  .p-green { background: rgba(16,185,129,.15); color: var(--green); }
+  .p-amber { background: rgba(245,158,11,.15); color: var(--amber); }
+  .p-red { background: rgba(244,63,94,.15); color: var(--red); }
+  .p-slate { background: var(--line); color: var(--t3); }
+  .banner { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .ban-amber { border: 1px solid rgba(180,83,9,.6); background: rgba(69,26,3,.3); color: #fde68a; }
+  .ban-red { border: 1px solid #9f1239; background: rgba(76,5,25,.5); color: #fda4af; }
+  .bar { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 6px 0 2px; }
+  .bar > div { height: 100%; background: var(--green); }
+  .agent { font-weight: 700; letter-spacing: .06em; font-size: 13px; }
+  .agent small { font-weight: 400; letter-spacing: 0; color: var(--t4); margin-left: 6px; }
+  .desk-text { color: var(--t2); font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
+  .reason { color: var(--t3); max-width: 560px; }
+  .toast { position: fixed; right: 16px; bottom: 16px; background: var(--panel-solid); border: 1px solid var(--line2); border-radius: 8px; padding: 10px 14px; max-width: 360px; display: none; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 13px; }
+  .kv span:nth-child(odd) { color: var(--t4); }
+  @media (max-width: 640px) { header, main { padding-left: 16px; padding-right: 16px; } .big { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>TradeBot</h1><span id="mode" class="badge b-sky">…</span><span id="state" class="badge"></span></div>
+  <div class="actions">
+    <button id="pauseBtn" class="btn" onclick="act('pause')">Pause bot</button>
+    <button class="kill" onclick="killSwitch()">Kill switch</button>
+  </div>
+</header>
+<main>
+  <nav class="tabs">
+    <button data-tab="dash" class="on">Dashboard</button>
+    <button data-tab="hist">Trade history</button>
+    <button data-tab="set">Settings</button>
+  </nav>
+  <div id="banners"></div>
+
+  <section id="tab-dash">
+    <div class="acct-pills" id="acctPills"></div>
+    <div class="grid kpis" id="kpis"></div>
+    <div class="grid two" style="margin-top:16px">
+      <div class="card"><h2>Open positions</h2><div id="positions" class="scroll"></div></div>
+      <div class="card"><h2>Working orders</h2><div id="working" class="scroll"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>TITAN limits</h2><div id="limits"></div></div>
+    <h2 style="margin:24px 0 10px">The desk</h2>
+    <div class="grid six" id="desk"></div>
+    <div class="card" style="margin-top:16px"><h2>Live desk feed</h2><div id="feed" class="scroll"></div></div>
+  </section>
+
+  <section id="tab-hist" hidden>
+    <div class="card"><h2>Trades placed by the bot</h2><div id="history" class="scroll"></div></div>
+  </section>
+
+  <section id="tab-set" hidden>
+    <div class="grid two" id="settings"></div>
+    <p class="muted">Settings are read-only here. To change them, edit <code>config\settings.yaml</code> and restart the bot.</p>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const ROLES = {ATLAS: "Market scout", VEGA: "Chart analyst", ORION: "News analyst", LUNA: "Sentiment analyst", TITAN: "Risk manager", NOVA: "Head trader"};
+let S = null, sel = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = v => v == null ? "—" : (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const signed = v => v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${money(v)}</span>`;
+const time = ts => ts ? new Date(ts).toLocaleString() : "—";
+function pill(status) {
+  const s = String(status || "").toLowerCase();
+  let c = "p-slate";
+  if (/^(approve|trade|order placed|long|short|scan|open|closed|bullish)/.test(s)) c = "p-green";
+  if (/^(revise|draft|warning|pending|hype medium|bearish)/.test(s)) c = "p-amber";
+  if (/^(reject|critical|blackout|order failed|failed|flatten|hype high)/.test(s)) c = "p-red";
+  return `<span class="pill ${c}">${esc(status || "—")}</span>`;
+}
+function table(cols, rows, empty) {
+  if (!rows.length) return `<div class="muted">${empty}</div>`;
+  return `<table><thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 5000); }
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  const j = await r.json(); toast(j.message || j.error || "done"); load();
+}
+function act(what) { post("/api/" + what); }
+function killSwitch() {
+  if (confirm("KILL SWITCH: close every position on every account and stop new trades?")) post("/api/kill");
+}
+function flatten(account, symbol) {
+  if (confirm(`Close the ${symbol} position on ${account}?`)) post("/api/flatten", {account, symbol});
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("on", x === b));
+  ["dash", "hist", "set"].forEach(t => $("tab-" + t).hidden = t !== b.dataset.tab);
+});
+
+function render() {
+  $("mode").textContent = {paper: "PAPER (SIMULATED)", demo: "DEMO · SIM ACCOUNTS ONLY", live: "LIVE · REAL MONEY"}[S.mode] || S.mode;
+  $("mode").className = "badge " + (S.mode === "live" ? "b-rose" : "b-sky");
+  $("state").textContent = S.killed ? "KILL SWITCH ON" : S.paused ? "PAUSED" : "";
+  $("state").className = "badge " + (S.killed ? "b-rose" : S.paused ? "b-amber" : "");
+  $("pauseBtn").textContent = (S.paused || S.killed) ? "Resume bot" : "Pause bot";
+  $("pauseBtn").onclick = () => act((S.paused || S.killed) ? "resume" : "pause");
+
+  const banners = [];
+  if (S.killed) banners.push(`<div class="banner ban-red">Kill switch is ON: the bot closes positions and opens no trades. Press <b>Resume bot</b> to clear it.</div>`);
+  else if (S.paused) banners.push(`<div class="banner ban-amber">Paused: no new trades. Open trades keep their stop and target.</div>`);
+  if (S.mode === "paper") banners.push(`<div class="banner ban-amber">Mode is <b>paper</b>: trades are simulated inside the bot and don't appear here. Set <code>mode: demo</code> to trade Sim101.</div>`);
+  $("banners").innerHTML = banners.join("");
+
+  const accts = S.accounts;
+  if (!sel || !accts.find(a => a.name === sel)) sel = (accts.find(a => a.active) || accts[0] || {}).name;
+  $("acctPills").innerHTML = accts.map(a => `<button class="${a.name === sel ? "on" : ""}" onclick="sel='${esc(a.name)}';render()">${esc(a.name)} · ${a.kind === "prop" ? "prop" : a.live ? "live" : "sim"}${a.active ? "" : " (not trading)"}</button>`).join("") || `<span class="muted">No NinjaTrader accounts enabled in settings.yaml.</span>`;
+  const a = accts.find(x => x.name === sel);
+
+  if (!a) { $("kpis").innerHTML = ""; }
+  else if (a.error) { $("kpis").innerHTML = `<div class="card"><div class="label">${esc(a.name)}</div><div class="neg" style="margin-top:6px">${esc(a.error)}</div></div>`; }
+  else {
+    $("kpis").innerHTML = [
+      ["Net liquidation", money(a.equity)], ["Cash", money(a.cash)], ["Today's P&L", signed(a.day_pnl)],
+      ["Open P&L", signed(a.open_pnl)], ["Trades today", `${a.trades_today} <span class="muted">/ ${a.max_trades}</span>`],
+    ].map(([l, v]) => `<div class="card"><div class="label">${l}</div><div class="big">${v}</div></div>`).join("");
+  }
+
+  const posRows = (a && a.positions || []).map(p => `<tr><td>${esc(p.symbol)}</td><td class="${p.qty > 0 ? "pos" : "neg"}">${p.qty > 0 ? "+" : ""}${p.qty}</td><td>${p.avg}</td><td>${p.mark ?? "—"}</td><td>${signed(p.unrealized)}</td><td><button class="btn btn-sm" onclick="flatten('${esc(a.name)}','${esc(p.symbol)}')">Flatten</button></td></tr>`);
+  $("positions").innerHTML = table(["Symbol", "Qty", "Avg price", "Last", "Unrealized", ""], posRows, "No open positions.");
+
+  const wRows = (a && a.working || []).map(o => `<tr><td>${esc(o.symbol)}</td><td>${esc(o.direction)} ${o.quantity}</td><td>${o.entry_price ?? "—"}</td><td>${o.stop_price ?? "—"}</td><td>${o.target_price ?? "—"}</td><td>${pill(o.status)}</td></tr>`);
+  $("working").innerHTML = table(["Symbol", "Side", "Entry", "Stop", "Target", "Status"], wRows, "No working orders.");
+
+  if (a && !a.error) {
+    const used = a.daily_limit > 0 ? Math.min(100, Math.max(0, (1 - a.daily_room / a.daily_limit) * 100)) : 0;
+    $("limits").innerHTML = `
+      <div class="grid two">
+        <div><div class="label">Daily loss used</div><div class="bar"><div style="width:${used}%;background:${used > 75 ? "var(--red)" : used > 40 ? "var(--amber)" : "var(--green)"}"></div></div>
+          <div class="muted">${money(a.daily_limit - a.daily_room)} of ${money(a.daily_limit)} · ${money(a.daily_room)} left today</div></div>
+        <div><div class="label">Prop drawdown</div>
+          <div class="muted" style="margin-top:6px">${a.drawdown_floor == null ? "No prop rules on this account." : `Fails at ${money(a.drawdown_floor)} · ${money(a.drawdown_room)} of room before TITAN stops trading`}</div></div>
+      </div>
+      <div style="margin-top:10px" class="muted">Risk per trade: ${a.risk_per_trade_pct}% · ${a.halted ? `<span class="neg">TITAN has stopped trading: ${esc(a.halted)}</span>` : a.active ? `<span class="pos">Trading allowed</span>` : "This account isn't traded in the current mode."}</div>`;
+  } else $("limits").innerHTML = `<div class="muted">—</div>`;
+
+  $("desk").innerHTML = Object.keys(ROLES).map(name => {
+    const d = S.desk[name];
+    return `<div class="card"><div class="agent">${name}<small>${ROLES[name]}</small></div>
+      ${d ? `<div style="margin-top:8px">${pill(d.status)} <span class="muted">${d.symbol ? esc(d.symbol) + " · " : ""}${time(d.ts)}</span></div><div class="desk-text">${esc(d.text).slice(0, 220)}</div>`
+          : `<div class="desk-text muted">No output yet today.</div>`}</div>`;
+  }).join("");
+
+  const fRows = S.feed.map(r => `<tr><td style="white-space:nowrap">${time(r.ts)}</td><td>${esc(r.agent)}</td><td>${esc(r.symbol)}</td><td>${esc(r.account)}</td><td>${pill(r.status)}</td><td class="reason">${esc(r.text)}</td></tr>`);
+  $("feed").innerHTML = table(["Time", "Agent", "Symbol", "Account", "Status", "Reason"], fRows, "Nothing yet. The feed fills in once the bot runs during trading hours.");
+
+  const hRows = S.history.map(o => `<tr><td style="white-space:nowrap">${time(o.placed_at)}</td><td>${esc(o.account)}</td><td>${esc(o.symbol)}</td><td>${esc(o.direction)} ${o.quantity}</td><td>${o.entry_price ?? "—"}</td><td>${o.stop_price ?? "—"}</td><td>${o.target_price ?? "—"}</td><td>${pill(o.status)}</td><td class="reason">${esc(o.note)}</td></tr>`);
+  $("history").innerHTML = table(["Placed", "Account", "Symbol", "Side", "Entry", "Stop", "Target", "Status", "Note"], hRows, "No trades yet.");
+
+  const st = S.settings, r = st.risk, ss = st.session;
+  const kv = o => `<div class="kv">${Object.entries(o).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("")}</div>`;
+  $("settings").innerHTML = `
+    <div class="card"><h2>General</h2>${kv({"Mode": st.mode, "Markets": st.universe.join(", "), "Price data": st.data_source, "News & sentiment": st.news_source,
+      "Entries": `${ss.first_entry}–${ss.last_entry} ET`, "Flatten at": `${ss.flatten_at} ET`, "Bars": `${ss.bar_minutes} min`})}</div>
+    <div class="card"><h2>TITAN defaults</h2>${kv({"Risk per trade": r.risk_per_trade_pct + "%", "Daily loss limit": r.daily_loss_limit_pct + "%",
+      "Max trades / day": r.max_trades_per_day, "Max open positions": r.max_open_positions, "Max contracts / trade": r.max_contracts_per_trade, "Min reward:risk": r.min_reward_risk})}</div>
+    ${st.accounts.map(x => `<div class="card"><h2>${esc(x.name)} · ${x.live ? "live" : "sim"}</h2>${kv({"Traded now": x.active ? "yes" : "no", "Risk per trade": x.risk_per_trade_pct + "%",
+      "Daily loss limit": x.daily_loss_limit_pct + "%", ...(x.prop ? {"Prop firm": x.prop.firm, "Drawdown": `$${x.prop.trailing_drawdown} (${x.prop.trailing_type})`,
+      "Firm daily limit": x.prop.daily_loss_limit == null ? "—" : "$" + x.prop.daily_loss_limit, "Max contracts": x.prop.max_contracts, "Profit target": x.prop.profit_target == null ? "—" : "$" + x.prop.profit_target} : {"Prop rules": "none"})})}</div>`).join("")}`;
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    S = await r.json();
+    if (S.error) throw new Error(S.error);
+    render();
+  } catch (e) { $("banners").innerHTML = `<div class="banner ban-red">Can't reach the dashboard server: ${esc(e.message)}. Is its black window still open?</div>`; }
+}
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>

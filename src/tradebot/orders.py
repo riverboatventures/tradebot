@@ -34,6 +34,9 @@ class TrackedBracket(BaseModel):
     symbol: str
     direction: Literal["long", "short"]
     quantity: int
+    entry_price: float | None = None
+    stop_price: float | None = None
+    target_price: float | None = None
     entry_id: str
     stop_id: str | None = None
     target_id: str | None = None
@@ -76,6 +79,7 @@ class OrderTracker:
 
     def track(self, plan: TradeProposal, result: OrderResult, now: datetime) -> TrackedBracket:
         b = TrackedBracket(symbol=plan.symbol, direction=plan.direction, quantity=plan.quantity,
+                           entry_price=plan.entry, stop_price=plan.stop, target_price=plan.target,
                            entry_id=result.order_id or "", stop_id=result.stop_id,
                            target_id=result.target_id, placed_at=now)
         self.brackets.append(b)

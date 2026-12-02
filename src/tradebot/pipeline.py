@@ -20,6 +20,22 @@ from .orders import OrderTracker
 log = logging.getLogger("desk")
 
 KILL_FILE = Path("KILL")
+PAUSE_FILE = Path("PAUSE")  # paused: no new trades; open trades stay protected and are still managed
+
+
+def desk_settings(settings: Settings, overrides: dict | None) -> Settings:
+    """Global settings with one account's own risk rules applied on top."""
+    if not overrides:
+        return settings
+    ds = settings.model_copy(deep=True)
+    for key, value in overrides.items():
+        setattr(ds.risk, key, value.model_copy(deep=True) if hasattr(value, "model_copy") else value)
+    return ds
+
+
+def desk_key(broker: Broker) -> str:
+    """File-name key for an account's saved state (logs/state_<key>.json, logs/orders_<key>.json)."""
+    return f"{broker.name.replace(':', '_')}_{'live' if broker.live else 'sim'}"
 
 
 @dataclass
@@ -50,7 +66,7 @@ class Pipeline:
         for b in brokers:
             ds = self._desk_settings(b)
             prop = ds.risk.prop
-            key = f"{b.name.replace(':', '_')}_{'live' if b.live else 'sim'}"
+            key = desk_key(b)
             acct = AccountTracker(key, state_dir, trailing_type=prop.trailing_type,
                                   starting_balance=prop.starting_balance if prop.enabled else None)
             orders = OrderTracker(b, Path(state_dir) / f"orders_{key}.json", alert=self._alert,
@@ -58,14 +74,7 @@ class Pipeline:
             self.desks.append(Desk(b, acct, orders, Titan(ds)))
 
     def _desk_settings(self, broker: Broker) -> Settings:
-        """Global settings with this account's own risk rules applied on top."""
-        overrides = getattr(broker, "risk_overrides", None) or {}
-        if not overrides:
-            return self.s
-        ds = self.s.model_copy(deep=True)
-        for key, value in overrides.items():
-            setattr(ds.risk, key, value.model_copy(deep=True) if hasattr(value, "model_copy") else value)
-        return ds
+        return desk_settings(self.s, getattr(broker, "risk_overrides", None))
 
     def _alert(self, level: str, msg: str) -> None:
         (log.critical if level == "critical" else log.warning)(msg)
@@ -140,6 +149,9 @@ class Pipeline:
                 continue
             active.append((d, acct))
         if not active:
+            return
+        if PAUSE_FILE.exists():
+            log.info("Paused from the dashboard: no new trades this cycle")
             return
 
         # Analysis (shared across accounts)

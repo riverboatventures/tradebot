@@ -80,6 +80,17 @@ files). Setup:
    `mode: demo` trades only non-live accounts; `mode: live` trades all of them (needs `TRADEBOT_LIVE_ARMED`).
 4. `tradebot check-broker ninjatrader`.
 
+## Dashboard
+
+```bash
+python -m tradebot.cli dashboard      # opens http://localhost:8000
+```
+
+A web page on the bot's computer (only that computer can open it). It shows each account's balance,
+today's P&L and TITAN's remaining limits, open positions (with a Flatten button), working orders,
+what each agent said last, a live feed of every decision, trade history, and the settings. Pause,
+Resume and Kill switch buttons are at the top. Run it from the bot's folder, next to the running bot.
+
 ## Backtesting
 
 Replays historical bars through the real desk (ATLAS, VEGA, NOVA rules-only, TITAN, paper fills),
