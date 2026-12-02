@@ -10,7 +10,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .brokers import Broker, BrokerError, PaperBroker
-from .config import Settings, load_dotenv, load_settings
+from .config import Settings, load_dotenv, load_settings, settings_mtime
 from .llm import LLM
 from .data import StaticNewsFeed, StaticSentimentFeed, SyntheticMarketData
 from .pipeline import KILL_FILE, Pipeline
@@ -138,7 +138,7 @@ def _main(argv: list[str] | None = None) -> None:
         return
     if a.cmd == "dashboard":
         from .dashboard import serve
-        serve(s, a.port, open_browser=not a.no_browser)
+        serve(a.config, a.port, open_browser=not a.no_browser)
         return
     if a.cmd == "backtest":
         from .backtest import load_csv, run_backtest, synthetic_history
@@ -177,7 +177,19 @@ def _main(argv: list[str] | None = None) -> None:
         return
     log.info("Desk running in %s mode. Ctrl+C to stop (positions stay open; use `tradebot kill` to flatten).",
              s.mode)
+    seen = settings_mtime(a.config)
     while True:
+        if settings_mtime(a.config) != seen:  # changed from the dashboard (or by hand): apply without a restart
+            seen = settings_mtime(a.config)
+            try:
+                new_s = load_settings(a.config)
+                if new_s.mode == "live" and not new_s.live_armed:
+                    raise ValueError("live mode needs TRADEBOT_LIVE_ARMED=yes-real-money")
+                pipe, s = build_pipeline(new_s), new_s
+                warn_about_settings(s)
+                log.info("Settings changed: reloaded (mode %s)", s.mode)
+            except (Exception, SystemExit) as e:
+                log.error("New settings not applied, keeping the old ones: %s", e)
         try:
             pipe.run_once(datetime.now(tz))
         except Exception:

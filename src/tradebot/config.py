@@ -169,6 +169,43 @@ def load_dotenv(path: str | Path = ".env") -> None:
         os.environ.setdefault(k.strip(), v.strip())
 
 
+def overrides_path(settings_path: str | Path = "config/settings.yaml") -> Path:
+    """Changes saved from the dashboard live here, so settings.yaml (and its comments) stay untouched."""
+    return Path(settings_path).with_name("overrides.yaml")
+
+
+def apply_overrides(data: dict, ov: dict) -> dict:
+    """Layer dashboard overrides on top of the settings.yaml data (both plain dicts)."""
+    if not ov:
+        return data
+    if "mode" in ov:
+        data["mode"] = ov["mode"]
+    if "universe" in ov:
+        data["universe"] = list(ov["universe"])
+    for section in ("risk", "session"):
+        if ov.get(section):
+            data.setdefault(section, {}).update(ov[section])
+    nt = data.setdefault("brokers", {}).setdefault("ninjatrader", {})
+    if ov.get("contracts"):
+        nt.setdefault("contracts", {}).update(ov["contracts"])
+    for acct in nt.get("accounts") or []:
+        name = str(acct.get("name"))
+        if name in (ov.get("account_enabled") or {}):
+            acct["enabled"] = bool(ov["account_enabled"][name])
+    return data
+
+
+def load_overrides(path: str | Path = "config/settings.yaml") -> dict:
+    p = overrides_path(path)
+    return (yaml.safe_load(p.read_text()) or {}) if p.exists() else {}
+
+
 def load_settings(path: str | Path = "config/settings.yaml") -> Settings:
     data = yaml.safe_load(Path(path).read_text()) or {}
-    return Settings.model_validate(data)
+    return Settings.model_validate(apply_overrides(data, load_overrides(path)))
+
+
+def settings_mtime(path: str | Path = "config/settings.yaml") -> float:
+    """Latest change time of settings.yaml or overrides.yaml (the bot reloads when it changes)."""
+    paths = [Path(path), overrides_path(path)]
+    return max((p.stat().st_mtime for p in paths if p.exists()), default=0.0)
