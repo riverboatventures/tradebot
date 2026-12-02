@@ -32,9 +32,10 @@ class NinjaTraderBroker(Broker):
     name = "ninjatrader"
 
     def __init__(self, live: bool, live_armed: bool, account: str, nt_folder: str, contracts: dict[str, str],
-                 bot_only: bool = True):
+                 bot_only: bool = True, risk_overrides: dict | None = None):
         super().__init__(live=live, live_armed=live_armed)
         self.account = account
+        self.risk_overrides = risk_overrides or {}
         self.name = f"ninjatrader:{account}"
         self.bot_only = bot_only
         self.root = Path(nt_folder)

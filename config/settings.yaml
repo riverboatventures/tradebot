@@ -83,13 +83,46 @@ brokers:
     # Each account is traded independently with its own TITAN limits (sized off its own balance).
     # mode: demo -> only live: false accounts.  mode: live -> all accounts (needs TRADEBOT_LIVE_ARMED).
     accounts:
+      # --- Paper (practice money) ---
       - name: Sim101
         live: false
-        bot_only: true
+      # --- Real money ---
       - name: YOUR-LIVE-ACCOUNT    # exactly as shown in NinjaTrader's Accounts tab
         live: true
         bot_only: true             # true = bot closes any position it didn't open. Set false if you
                                    # also trade this account by hand.
+      # --- Tradeify prop accounts (through NinjaTrader's Tradeify/Tradovate connection) ---
+      # OFF until their exact rules are filled in below and Tradeify confirms bots are allowed.
+      - name: YOUR-TRADEIFY-ACCOUNT-1
+        enabled: false
+        live: true                 # prop accounts trade only in mode: live, like real money
+        prop:                      # PLACEHOLDER rules: replace with this account's rules card
+          enabled: true
+          firm: tradeify
+          starting_balance: 25000.0
+          trailing_drawdown: 1000.0
+          trailing_type: static
+          daily_loss_limit: 500.0
+          max_contracts: 10
+          micro_weight: 1.0
+          profit_target: 1500.0
+          stop_at_profit_target: true
+          drawdown_buffer: 100.0
+      - name: YOUR-TRADEIFY-ACCOUNT-2
+        enabled: false
+        live: true
+        prop:                      # PLACEHOLDER rules: replace with this account's rules card
+          enabled: true
+          firm: tradeify
+          starting_balance: 50000.0
+          trailing_drawdown: 2000.0
+          trailing_type: static
+          daily_loss_limit: 1000.0
+          max_contracts: 20
+          micro_weight: 1.0
+          profit_target: 3000.0
+          stop_at_profit_target: true
+          drawdown_buffer: 200.0
     nt_folder: "C:/Users/YOU/Documents/NinjaTrader 8"
     # NinjaTrader needs the explicit contract month. Update on roll dates.
     contracts:

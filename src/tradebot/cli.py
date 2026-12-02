@@ -32,13 +32,15 @@ def build_brokers(s: Settings, require_armed: bool = True) -> list[Broker]:
         from .brokers.ninjatrader import NinjaTraderBroker
         nt = s.brokers.ninjatrader
         for acct in nt.accounts:
+            if not acct.enabled:
+                continue
             if acct.live and live and acct.name.startswith("YOUR-"):
                 sys.exit("Set brokers.ninjatrader.accounts[].name to your real live account name first.")
             if acct.live and not live:
                 log.info("Skipping live account %s (mode is %s)", acct.name, s.mode)
                 continue
             brokers.append(NinjaTraderBroker(acct.live, s.live_armed, acct.name, nt.nt_folder, nt.contracts,
-                                             bot_only=acct.bot_only))
+                                             bot_only=acct.bot_only, risk_overrides=acct.risk_overrides()))
     if not brokers:
         sys.exit(f"mode is {s.mode!r} but no broker is enabled under brokers: in settings.yaml")
     return brokers

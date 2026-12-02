@@ -136,3 +136,27 @@ def test_not_bot_only_alerts_instead_of_closing(nt, tmp_path):
     tr.reconcile(pos, T0)
     tr.reconcile(pos, T0 + timedelta(minutes=5))
     assert oifs(nt) == [] and len(alerts) == 1
+
+
+def test_per_account_rules_and_disabled_accounts(monkeypatch, tmp_path):
+    from tradebot.cli import build_brokers
+    from tradebot.config import Settings
+    from tradebot.data import StaticNewsFeed, StaticSentimentFeed, SyntheticMarketData
+    from tradebot.llm import LLM
+    from tradebot.pipeline import Pipeline
+    monkeypatch.setenv("TRADEBOT_LIVE_ARMED", "yes-real-money")
+    s = Settings.model_validate({"mode": "live", "risk": {"risk_per_trade_pct": 1.0}, "brokers": {"ninjatrader": {
+        "enabled": True, "nt_folder": str(tmp_path), "accounts": [
+            {"name": "Sim101"},
+            {"name": "PROP1", "live": True, "risk_per_trade_pct": 0.5,
+             "prop": {"enabled": True, "starting_balance": 25000, "trailing_drawdown": 1000,
+                      "trailing_type": "static", "daily_loss_limit": 500}},
+            {"name": "PROP2", "live": True, "enabled": False}]}}})
+    brokers = build_brokers(s)
+    assert [b.name for b in brokers] == ["ninjatrader:Sim101", "ninjatrader:PROP1"]
+    pipe = Pipeline(s, SyntheticMarketData(), StaticNewsFeed(), StaticSentimentFeed(), brokers,
+                    state_dir=str(tmp_path / "state"), llm=LLM(enabled=False))
+    sim, prop = pipe.desks
+    assert sim.titan.r.risk_per_trade_pct == 1.0 and not sim.titan.r.prop.enabled
+    assert prop.titan.r.risk_per_trade_pct == 0.5 and prop.titan.r.prop.daily_loss_limit == 500
+    assert s.risk.risk_per_trade_pct == 1.0  # global settings untouched

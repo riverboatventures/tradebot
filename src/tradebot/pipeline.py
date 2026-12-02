@@ -27,6 +27,7 @@ class Desk:
     broker: Broker
     tracker: AccountTracker
     orders: OrderTracker
+    titan: Titan
     halted: str | None = None
     last_state: AccountState | None = field(default=None)
 
@@ -45,15 +46,26 @@ class Pipeline:
         self.titan = Titan(settings)
         self.nova = Nova(settings, llm)
         self.journal = journal or Journal(state_dir)
-        prop = settings.risk.prop
         self.desks = []
         for b in brokers:
+            ds = self._desk_settings(b)
+            prop = ds.risk.prop
             key = f"{b.name.replace(':', '_')}_{'live' if b.live else 'sim'}"
             acct = AccountTracker(key, state_dir, trailing_type=prop.trailing_type,
                                   starting_balance=prop.starting_balance if prop.enabled else None)
             orders = OrderTracker(b, Path(state_dir) / f"orders_{key}.json", alert=self._alert,
                                   flatten_untracked=getattr(b, "bot_only", True))
-            self.desks.append(Desk(b, acct, orders))
+            self.desks.append(Desk(b, acct, orders, Titan(ds)))
+
+    def _desk_settings(self, broker: Broker) -> Settings:
+        """Global settings with this account's own risk rules applied on top."""
+        overrides = getattr(broker, "risk_overrides", None) or {}
+        if not overrides:
+            return self.s
+        ds = self.s.model_copy(deep=True)
+        for key, value in overrides.items():
+            setattr(ds.risk, key, value.model_copy(deep=True) if hasattr(value, "model_copy") else value)
+        return ds
 
     def _alert(self, level: str, msg: str) -> None:
         (log.critical if level == "critical" else log.warning)(msg)
@@ -118,7 +130,7 @@ class Pipeline:
                 if pos:
                     self._flatten(d, f"end of day ({self.s.session.flatten_at:%H:%M})")
                 continue
-            if halt := self.titan.trading_halted(acct):
+            if halt := d.titan.trading_halted(acct):
                 if d.halted != halt:
                     d.halted = halt
                     self._flatten(d, halt)
@@ -154,7 +166,7 @@ class Pipeline:
             for d, acct in active:
                 if any(b.symbol == draft.symbol for b in d.orders.active):
                     continue  # an order for this market is still being confirmed
-                risk = self.titan.review(draft, acct, news, mood, now)
+                risk = d.titan.review(draft, acct, news, mood, now)
                 self.journal.write("TITAN", "review", risk, broker=d.broker.name)
                 decision = self.nova.decide(risk, chart, news, mood)
                 self.journal.write("NOVA", "decision", decision, broker=d.broker.name)

@@ -84,10 +84,25 @@ class TradovateCfg(BaseModel):
 
 class NinjaTraderAccountCfg(BaseModel):
     name: str                 # exactly as shown in NinjaTrader's Accounts tab
-    live: bool = False        # True = real money: traded only in mode: live, with TRADEBOT_LIVE_ARMED set
+    enabled: bool = True      # false = the bot ignores this account entirely
+    # True = real money or a prop account: traded only in mode: live, with TRADEBOT_LIVE_ARMED set
+    live: bool = False
     # True: the bot owns this account and closes any position it didn't open.
     # False: positions the bot didn't open are left alone (only alerted).
     bot_only: bool = True
+    # Per-account TITAN rules. Anything left out uses the global `risk:` section.
+    risk_per_trade_pct: float | None = None
+    daily_loss_limit_pct: float | None = None
+    max_contracts_per_trade: int | None = None
+    prop: PropCfg | None = None   # this account's prop-firm rules (replaces risk.prop for it)
+
+    def risk_overrides(self) -> dict:
+        return {k: v for k, v in {
+            "risk_per_trade_pct": self.risk_per_trade_pct,
+            "daily_loss_limit_pct": self.daily_loss_limit_pct,
+            "max_contracts_per_trade": self.max_contracts_per_trade,
+            "prop": self.prop,
+        }.items() if v is not None}
 
 
 class NinjaTraderCfg(BaseModel):
