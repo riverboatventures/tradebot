@@ -43,12 +43,22 @@ class TrackedBracket(BaseModel):
     placed_at: datetime
     status: Literal["pending", "open", "closed", "failed"] = "pending"
     note: str = ""
+    # Filled in when the position closes (used by the dashboard's Results tab)
+    fill_price: float | None = None
+    exit_price: float | None = None
+    exit_reason: str | None = None   # target / stop / flatten
+    exit_approx: bool = False        # exit price estimated from the last bar (flattened positions)
+    pnl: float | None = None         # $ before commissions
+    closed_at: datetime | None = None
 
 
 class BracketStatus(BaseModel):
     entry: Literal["pending", "filled", "rejected", "cancelled", "unknown"]
     stop_working: bool
     target_working: bool
+    entry_price: float | None = None
+    stop_filled_price: float | None = None
+    target_filled_price: float | None = None
 
 
 class OrderTracker:
@@ -59,6 +69,7 @@ class OrderTracker:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.alert = alert or (lambda level, msg: log.warning(msg))
         self.flatten_untracked = flatten_untracked
+        self.price_fn: Callable[[str], float | None] | None = None  # last price, for flattened exits
         raw = json.loads(self.path.read_text()) if self.path.exists() else {}
         self.brackets = [TrackedBracket.model_validate(b) for b in raw.get("brackets", [])]
         self.untracked_seen: dict[str, str] = raw.get("untracked_seen", {})
@@ -103,6 +114,24 @@ class OrderTracker:
         if b:
             b.status, b.note = "closed", why
 
+    def _record_exit(self, b: TrackedBracket, st: BracketStatus, now: datetime) -> None:
+        from .instruments import get as get_instrument
+        entry = st.entry_price or b.fill_price or b.entry_price
+        if st.target_filled_price is not None:
+            exit_, reason, approx = st.target_filled_price, "target", False
+        elif st.stop_filled_price is not None:
+            exit_, reason, approx = st.stop_filled_price, "stop", False
+        else:
+            exit_ = self.price_fn(b.symbol) if self.price_fn else None
+            reason, approx = "flatten", True
+        b.fill_price, b.exit_price, b.exit_reason, b.exit_approx, b.closed_at = entry, exit_, reason, approx, now
+        if entry is not None and exit_ is not None:
+            inst = get_instrument(b.symbol)
+            sign = 1 if b.direction == "long" else -1
+            b.pnl = round((exit_ - entry) * sign / inst.tick_size * inst.tick_value * b.quantity, 2)
+            self.alert("exit", f"[{self.broker.name}] EXIT {b.symbol} {reason} @ {exit_} "
+                               f"P&L {'+' if b.pnl >= 0 else '-'}${abs(b.pnl):,.2f}")
+
     def reconcile(self, positions: list[Position], now: datetime) -> None:
         pos_by_sym = {p.symbol: p.quantity for p in positions}
         for b in self.active:
@@ -132,7 +161,9 @@ class OrderTracker:
                 if b.status == "open" or st.entry == "filled":
                     if st.stop_working or st.target_working:
                         self._cancel(b.stop_id, b.target_id)  # leftover exit could open a new position
-                    b.status, b.note = "closed", "position closed"
+                    self._record_exit(b, st, now)
+                    b.status = "closed"
+                    b.note = b.note or "position closed"
                 continue
             b.status = "open"
             want_sign = 1 if b.direction == "long" else -1

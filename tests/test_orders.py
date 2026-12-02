@@ -165,3 +165,28 @@ def test_per_account_rules_and_disabled_accounts(monkeypatch, tmp_path):
 def test_numeric_account_name():
     from tradebot.config import NinjaTraderAccountCfg
     assert NinjaTraderAccountCfg.model_validate({"name": 2269201}).name == "2269201"
+
+
+def test_exit_pnl_recorded(tmp_path):
+    from tradebot.brokers import PaperBroker
+    from tradebot.models import Bar
+    b = PaperBroker(10000, commission_per_side=0)
+    tr = OrderTracker(b, tmp_path / "o.json", alert=lambda *a: None)
+    plan = proposal(quantity=2)  # long MES 6000, stop 5995, target 6010
+    br = tr.track(plan, b.place_bracket(plan), T0)
+    tr.reconcile([Position(symbol="MES", quantity=2, avg_price=6000)], T0 + timedelta(minutes=1))
+    b.on_bar("MES", Bar(ts=T0, open=6000, high=6011, low=5999, close=6010, volume=1))
+    tr.reconcile([], T0 + timedelta(minutes=6))
+    assert br.status == "closed" and br.exit_reason == "target" and br.pnl == 100.0  # 10 pts * $5 * 2
+
+
+def test_flattened_exit_uses_last_price(nt, tmp_path):
+    tr, b = place(nt, tmp_path, [])
+    tr.price_fn = lambda sym: 6004.0
+    state(nt, b.entry_id, "Filled", 2)
+    (nt.outgoing / f"{b.entry_id}.txt").write_text("FILLED;2;6000.25")
+    state(nt, b.stop_id, "Accepted")
+    tr.reconcile([Position(symbol="MES", quantity=2, avg_price=6000.25)], T0 + timedelta(minutes=1))
+    state(nt, b.stop_id, "Cancelled"); state(nt, b.target_id, "Cancelled")
+    tr.reconcile([], T0 + timedelta(minutes=30))
+    assert b.exit_reason == "flatten" and b.exit_approx and b.fill_price == 6000.25 and b.pnl == 37.5

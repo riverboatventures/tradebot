@@ -99,24 +99,38 @@ class NinjaTraderBroker(Broker):
     WORKING = {"ACCEPTED", "WORKING", "TRIGGERPENDING", "SUBMITTED", "CHANGEPENDING", "CHANGESUBMITTED",
                "INITIALIZED"}
 
-    def order_state(self, order_id: str) -> tuple[str, int]:
+    def order_fill(self, order_id: str) -> tuple[str, int, float | None]:
+        """(state, filled qty, average fill price) from NinjaTrader's order state file."""
+        if not order_id:
+            return "", 0, None
         candidates = [self.outgoing / f"{order_id}.txt", *self.outgoing.glob(f"*_{order_id}.txt")]
         for f in candidates:
             if f.exists():
                 parts = f.read_text().strip().split(";")
                 filled = int(float(parts[1])) if len(parts) > 1 and parts[1] else 0
-                return parts[0].strip().upper().replace(" ", ""), filled
-        return "", 0
+                try:
+                    price = float(parts[2]) if len(parts) > 2 and float(parts[2]) else None
+                except ValueError:
+                    price = None
+                return parts[0].strip().upper().replace(" ", ""), filled, price
+        return "", 0, None
+
+    def order_state(self, order_id: str) -> tuple[str, int]:
+        state, filled, _ = self.order_fill(order_id)
+        return state, filled
 
     def bracket_status(self, bracket):
         from ..orders import BracketStatus
-        entry_state, _ = self.order_state(bracket.entry_id)
+        entry_state, _, entry_px = self.order_fill(bracket.entry_id)
         entry = {"FILLED": "filled", "REJECTED": "rejected", "CANCELLED": "cancelled",
                  "CANCELED": "cancelled", "": "unknown"}.get(entry_state, "pending")
-        stop_state, _ = self.order_state(bracket.stop_id or "")
-        target_state, _ = self.order_state(bracket.target_id or "")
+        stop_state, _, stop_px = self.order_fill(bracket.stop_id or "")
+        target_state, _, target_px = self.order_fill(bracket.target_id or "")
         return BracketStatus(entry=entry, stop_working=stop_state in self.WORKING,
-                             target_working=target_state in self.WORKING)
+                             target_working=target_state in self.WORKING,
+                             entry_price=entry_px if entry_state == "FILLED" else None,
+                             stop_filled_price=stop_px if stop_state == "FILLED" else None,
+                             target_filled_price=target_px if target_state == "FILLED" else None)
 
     def cancel_order(self, order_id: str) -> None:
         # CANCEL;;;;;;;;;;<ORDER ID>;;

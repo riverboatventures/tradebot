@@ -19,6 +19,7 @@ class PaperBroker(Broker):
         self.marks: dict[str, float] = {}
         self.closed_trades: list[dict] = []
         self._ids = itertools.count(1)
+        self.now = None  # time of the latest bar seen (for trade timestamps)
 
     def connect(self) -> None:
         pass
@@ -35,7 +36,8 @@ class PaperBroker(Broker):
 
     def _place_bracket(self, plan: TradeProposal) -> OrderResult:
         qty = plan.quantity if plan.direction == "long" else -plan.quantity
-        self.brackets[plan.symbol] = {"qty": qty, "entry": plan.entry, "stop": plan.stop, "target": plan.target}
+        self.brackets[plan.symbol] = {"qty": qty, "entry": plan.entry, "stop": plan.stop, "target": plan.target,
+                                      "opened": self.now}
         self.marks[plan.symbol] = plan.entry
         self.cash -= self.commission * plan.quantity
         n = next(self._ids)
@@ -48,12 +50,14 @@ class PaperBroker(Broker):
         self.cash += pnl - self.commission * abs(b["qty"])
         self.marks.pop(sym, None)
         self.closed_trades.append({"symbol": sym, "qty": b["qty"], "entry": b["entry"], "exit": price,
-                                   "pnl": round(pnl, 2), "reason": reason})
+                                   "pnl": round(pnl, 2), "reason": reason, "opened": b.get("opened"),
+                                   "closed": self.now})
 
     def on_bar(self, sym: str, bar: Bar) -> None:
         """Advance the simulation: check stop first (pessimistic), then target."""
         b = self.brackets.get(sym)
         self.marks[sym] = bar.close
+        self.now = bar.ts
         if not b:
             return
         long = b["qty"] > 0
@@ -65,7 +69,14 @@ class PaperBroker(Broker):
     def bracket_status(self, bracket):
         from ..orders import BracketStatus
         live = bracket.symbol in self.brackets
-        return BracketStatus(entry="filled", stop_working=live, target_working=live)
+        st = BracketStatus(entry="filled", stop_working=live, target_working=live, entry_price=bracket.entry_price)
+        if not live:
+            last = next((t for t in reversed(self.closed_trades) if t["symbol"] == bracket.symbol), None)
+            if last and last["reason"] == "target":
+                st.target_filled_price = last["exit"]
+            elif last and last["reason"] == "stop":
+                st.stop_filled_price = last["exit"]
+        return st
 
     def cancel_order(self, order_id: str) -> None:
         pass  # paper exits disappear with the position

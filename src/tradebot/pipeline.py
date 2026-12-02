@@ -71,10 +71,18 @@ class Pipeline:
                                   starting_balance=prop.starting_balance if prop.enabled else None)
             orders = OrderTracker(b, Path(state_dir) / f"orders_{key}.json", alert=self._alert,
                                   flatten_untracked=getattr(b, "bot_only", True))
+            orders.price_fn = self._last_price
             self.desks.append(Desk(b, acct, orders, Titan(ds)))
 
     def _desk_settings(self, broker: Broker) -> Settings:
         return desk_settings(self.s, getattr(broker, "risk_overrides", None))
+
+    def _last_price(self, symbol: str) -> float | None:
+        try:
+            bars = self.data.bars(symbol, self.s.session.bar_minutes, 1)
+            return bars[-1].close if bars else None
+        except DataError:
+            return None
 
     def _alert(self, level: str, msg: str) -> None:
         (log.critical if level == "critical" else log.warning)(msg)

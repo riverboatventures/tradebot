@@ -154,6 +154,10 @@ def _main(argv: list[str] | None = None) -> None:
             sys.exit("give --csv SYMBOL=PATH (repeatable) or --synthetic-days N")
         res = run_backtest(s, bars)
         print(res.report())
+        from .backtest import save_backtest
+        label = (f"{a.synthetic_days}-day synthetic" if a.synthetic_days else
+                 "CSV: " + ", ".join(spec.partition("=")[0].upper() for spec in a.csv))
+        print(f"Saved for the dashboard's Results tab: {save_backtest(res, label)}")
         if a.trades:
             for t in res.trades:
                 print(f"  {t['symbol']:4} {t['qty']:+d} @ {t['entry']} -> {t['exit']} ({t['reason']}) ${t['pnl']:,.2f}")

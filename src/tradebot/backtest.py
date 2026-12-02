@@ -11,6 +11,7 @@ NinjaTrader's export format (Tools > Historical Data > Export, "yyyyMMdd HHmmss;
 from __future__ import annotations
 
 import bisect
+import json
 import csv
 import logging
 import math
@@ -166,6 +167,23 @@ def run_backtest(settings: Settings, bars: dict[str, list[Bar]]) -> BacktestResu
                          prop_breached_at=breached_at)
     res.stats = _stats(res, tz, prop.enabled)
     return res
+
+
+def save_backtest(res: BacktestResult, label: str, out_dir: str | Path = "logs/backtests") -> Path:
+    """Save a run so the dashboard's Results tab can show it next to the real accounts."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    trades = []
+    for t in res.trades:
+        trades.append({"account": "Backtest", "symbol": t["symbol"], "direction": "long" if t["qty"] > 0 else "short",
+                       "quantity": abs(t["qty"]), "fill_price": t["entry"], "exit_price": t["exit"],
+                       "exit_reason": {"close": "flatten"}.get(t["reason"], t["reason"]), "pnl": t["pnl"],
+                       "placed_at": t.get("opened"), "closed_at": t.get("closed"), "status": "closed"})
+    stamp = datetime.now(timezone.utc)
+    path = out / f"backtest_{stamp:%Y%m%d_%H%M%S}.json"
+    path.write_text(json.dumps({"label": label, "created": stamp.isoformat(), "starting_equity": res.starting_equity,
+                                "trades": trades}, default=str))
+    return path
 
 
 def _stats(r: BacktestResult, tz: ZoneInfo, prop: bool) -> dict:

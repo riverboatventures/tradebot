@@ -199,8 +199,22 @@ class Dashboard:
             text = d.get("message") or d.get("error") or f"order {d.get('order_id')}"
         elif agent in ("orders", "dashboard"):
             status, text = ev, d.get("message", "")
-        return {"ts": r.get("ts"), "agent": agent, "account": (r.get("broker") or "").replace("ninjatrader:", ""),
-                "symbol": sym, "status": status, "text": text}
+            if ev == "exit":
+                parts = text.split()
+                sym = parts[2] if len(parts) > 2 else sym
+        row = {"ts": r.get("ts"), "agent": agent, "account": (r.get("broker") or "").replace("ninjatrader:", ""),
+               "symbol": sym, "status": status, "text": text}
+        # Structured details the trading-floor animation uses
+        if agent == "NOVA" and ev == "draft":
+            row["plan"] = {k: d.get(k) for k in ("symbol", "direction", "entry", "stop", "target", "confidence")}
+        elif agent == "NOVA":
+            row["plan"] = d.get("plan")
+        elif agent == "TITAN" and ev == "review":
+            row["plan"] = d.get("proposal")
+            row["risk"] = d.get("risk_dollars")
+        elif agent == "ATLAS":
+            row["symbols"] = [i["symbol"] for i in d.get("items", [])]
+        return row
 
     def state(self) -> dict:
         self.reload()
@@ -222,8 +236,42 @@ class Dashboard:
             "halted": any(a.get("halted") and a["traded"] for a in accounts),
             "accounts": accounts,
             "desk": {a: desk.get(a) for a in ("ATLAS", "VEGA", "ORION", "LUNA", "TITAN", "NOVA")},
-            "feed": feed, "history": history,
+            "feed": feed, "history": history, "marks": self.marks(),
         }
+
+    # -- results tab ------------------------------------------------------------
+    def results(self) -> dict:
+        self.reload()
+        sources = []
+        bot = []
+        for n in self.configured:
+            for o in self._read_json(self.state_dir / f"orders_{desk_key(self._broker(n))}.json", {}).get("brackets", []):
+                if o.get("status") == "closed" and o.get("pnl") is not None:
+                    bot.append({**o, "account": n})
+        sources.append({"id": "bot", "label": "Bot accounts (real fills)", "trades": bot})
+        for f in sorted((self.state_dir / "backtests").glob("backtest_*.json"), reverse=True)[:20]:
+            d = self._read_json(f, None)
+            if d:
+                sources.append({"id": f.stem, "label": f"Backtest · {d.get('label', '')} · {d.get('created', '')[:10]}",
+                                "trades": d.get("trades", [])})
+        return {"sources": sources}
+
+    def marks(self) -> list[dict]:
+        """Last price and % change over the loaded bars, for the ticker tape."""
+        rows = []
+        if not self.data:
+            return rows
+        for sym in self.s.universe:
+            if sym not in INSTRUMENTS or (not INSTRUMENTS[sym].micro and not self.s.risk.allow_full_size):
+                continue
+            try:
+                bars = self.data.bars(sym, self.s.session.bar_minutes, 78)
+            except DataError:
+                continue
+            if bars:
+                first, last = bars[0].open, bars[-1].close
+                rows.append({"symbol": sym, "last": last, "chg": (last - first) / first * 100 if first else 0})
+        return rows
 
     # -- setup tab --------------------------------------------------------------
     @staticmethod
@@ -483,7 +531,8 @@ def make_handler(dash: Dashboard):
             self._send(code, json.dumps(obj, default=str).encode(), "application/json")
 
         def do_GET(self):
-            routes = {"/api/state": dash.state, "/api/setup": dash.setup, "/api/settings": dash.settings_view}
+            routes = {"/api/state": dash.state, "/api/setup": dash.setup, "/api/settings": dash.settings_view,
+                      "/api/results": dash.results}
             if self.path in ("/", "/index.html"):
                 self._send(200, HTML.read_bytes(), "text/html; charset=utf-8")
             elif self.path in routes:
